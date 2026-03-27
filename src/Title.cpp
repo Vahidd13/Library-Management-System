@@ -77,7 +77,7 @@ void Title::print_json_common(std::ostream& stream, const char* type_str) const 
             first = false;
         }
         stream << " ]";
-    }
+    }  // not closing braces, I'll add more params after creating movie and series subclasses.
 }
 
 std::ostream& operator<<(std::ostream& stream, const Title& title) {
