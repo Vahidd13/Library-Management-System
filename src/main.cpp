@@ -1,46 +1,54 @@
-#include <iostream>
-
+#include "Movie.h"
+#include "Series.h"
 #include "Actor.h"
 #include "Episode.h"
-#include "Exception.h"
+
+#include <set>
+#include <vector>
 
 int main() {
-    try {
-        std::cout << "Creating valid Actor..." << std::endl;
-        Actor actor("Bryan", "Cranston", 1956);
-        std::cout << actor << std::endl;
+    std::set<Actor> movie_actors{
+        Actor("Leonardo", "DiCaprio", 1974),
+        Actor("Joseph", "Gordon-Levitt", 1981)
+    };
 
-        std::cout << "Creating valid Episode..." << std::endl;
-        Episode episode(1, 1, "Pilot", false);
-        episode.print_json();
-        std::cout << std::endl;
+    Movie movie(
+        1,
+        "Inception",
+        2010,
+        "Sci-Fi",
+        9,
+        true,
+        movie_actors,
+        148
+    );
 
-        std::cout << "Marking episode as watched..." << std::endl;
-        episode.set_watched(true);
-        episode.print_json();
-        std::cout << std::endl;
+    std::set<Actor> series_actors{
+        Actor("Bryan", "Cranston", 1956),
+        Actor("Aaron", "Paul", 1979)
+    };
 
-        std::cout << "Creating invalid Actor..." << std::endl;
-        Actor badActor("", "Smith", 2000); 
-        std::cout << badActor << std::endl;
-    }
-    catch (const Exception& e) {
-        std::cout << "Exception caught!" << std::endl;
-        std::cout << "Code: " << e.code << std::endl;
-        std::cout << "Message: " << e.text << std::endl;
-    }
+    std::vector<Episode> episodes{
+        Episode(1, 1, "Pilot", true),
+        Episode(1, 2, "Cat's in the Bag...", false)
+    };
 
-    try {
-        std::cout << "Creating invalid Episode..." << std::endl;
-        Episode badEpisode(0, 1, "", false); 
-        badEpisode.print_json();
-        std::cout << std::endl;
-    }
-    catch (const Exception& e) {
-        std::cout << "Exception caught!" << std::endl;
-        std::cout << "Code: " << e.code << std::endl;
-        std::cout << "Message: " << e.text << std::endl;
-    }
+    Series series(
+        2,
+        "Breaking Bad",
+        2008,
+        "Drama",
+        10,
+        false,
+        series_actors,
+        episodes
+    );
+
+    movie.print_json();
+    std::cout << "\n\n";
+
+    series.print_json();
+    std::cout << '\n';
 
     return 0;
 }
