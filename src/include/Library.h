@@ -42,8 +42,7 @@ private:
      * @brief Finds a mutable title pointer by its identifier.
      *
      * @param id Identifier of the title.
-     * @return Shared pointer to the title if found.
-     * @throws Exception If no title with the given identifier exists.
+     * @return Shared pointer to the title if found, nullptr otherwise.
      */
     std::shared_ptr<Title> find_ptr_by_id(int id) const;
 
