@@ -36,7 +36,7 @@ private:
     /**
      * @brief Next available identifier for a newly created title.
      */
-    int next_id_;
+    int next_id_ = 1;
 
     /**
      * @brief Finds a mutable title pointer by its identifier.
