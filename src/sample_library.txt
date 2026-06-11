@@ -1,0 +1,5 @@
+MOVIE;1;Inception;2010;Sci-Fi;95;1;Leonardo DiCaprio 1974,Tom Hardy 1977;148
+MOVIE;2;Interstellar;2014;Sci-Fi;96;1;Anne Hathaway 1982,Matthew McConaughey 1969;169
+MOVIE;3;The Dark Knight;2008;Action;97;1;Christian Bale 1974,Heath Ledger 1979;152
+SERIES;4;Breaking Bad;2008;Crime	;98;0;Bryan Cranston 1956,Aaron Paul 1979;S1E1|Pilot|1,S1E2|Cat in the Bag|1,S1E3|And the Bags in the River|0
+SERIES;5;Sherlock;2010;Mystery;92;0;Benedict Cumberbatch 1976,Martin Freeman 1971;S1E1|A Study in Pink|1,S1E2|The Blind Banker|0,S1E3|The Great Game|0

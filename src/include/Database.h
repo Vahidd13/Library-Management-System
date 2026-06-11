@@ -58,7 +58,7 @@ constexpr int min_rate = 0;
 /**
  * @brief Maximum allowed rating value.
  */
-constexpr int max_rate = 10;
+constexpr int max_rate = 100;
 
 /**
  * @brief Minimum allowed movie length value.
