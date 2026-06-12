@@ -1,7 +1,7 @@
 #include "Cli.h"
 
 #include <cctype>
-#include <limits>
+#include <format>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -21,17 +21,7 @@ std::string read_optional_line(std::istream& in,
     return s;
 }
 
-std::optional<int> read_optional_int(std::istream& in,
-                                     std::ostream& out,
-                                     const std::string& prompt) {
-    out << prompt;
-    std::string line;
-    std::getline(in, line);
-
-    if (line.empty()) {
-        return std::nullopt;
-    }
-
+int parse_int_strict(const std::string& line, const std::string& field_name) {
     try {
         size_t pos = 0;
         int value = std::stoi(line, &pos);
@@ -41,8 +31,79 @@ std::optional<int> read_optional_int(std::istream& in,
         }
 
         return value;
-    } catch (...) {
-        throw Exception{PARSE_ERR_CODE, "Invalid integer input"};
+    } catch (const std::invalid_argument&) {
+        throw Exception{PARSE_ERR_CODE, std::format("Invalid integer in field <{}>", field_name)};
+    } catch (const std::out_of_range&) {
+        throw Exception{PARSE_ERR_CODE, std::format("Overflow integer in field <{}>", field_name)};
+    }
+}
+
+void check_range(int value,
+                 int min_value,
+                 int max_value,
+                 const std::string& field_name) {
+    if (value < min_value || value > max_value) {
+        throw Exception{
+            PARSE_ERR_CODE,
+            std::format("Integer <{}> out of range <{}, {}> in field <{}>",
+                        value, min_value, max_value, field_name)
+        };
+    }
+}
+
+int read_int_range(std::istream& in,
+                   std::ostream& out,
+                   const std::string& prompt,
+                   const std::string& field_name,
+                   int min_value,
+                   int max_value) {
+    while (true) {
+        out << prompt;
+
+        std::string line;
+        std::getline(in, line);
+
+        if (in.eof() && line.empty()) {
+            throw Exception{PARSE_ERR_CODE, "Unexpected end of input"};
+        }
+
+        try {
+            int value = parse_int_strict(line, field_name);
+            check_range(value, min_value, max_value, field_name);
+            return value;
+        } catch (const Exception& e) {
+            out << e.text << ". Try again.\n";
+        }
+    }
+}
+
+std::optional<int> read_optional_int_range(std::istream& in,
+                                           std::ostream& out,
+                                           const std::string& prompt,
+                                           const std::string& field_name,
+                                           int min_value,
+                                           int max_value) {
+    while (true) {
+        out << prompt;
+
+        std::string line;
+        std::getline(in, line);
+
+        if (in.eof() && line.empty()) {
+            throw Exception{PARSE_ERR_CODE, "Unexpected end of input"};
+        }
+
+        if (line.empty()) {
+            return std::nullopt;
+        }
+
+        try {
+            int value = parse_int_strict(line, field_name);
+            check_range(value, min_value, max_value, field_name);
+            return value;
+        } catch (const Exception& e) {
+            out << e.text << ". Try again.\n";
+        }
     }
 }
 
@@ -180,32 +241,19 @@ void Cli::action_add_movie(Library& library,
                            std::istream& in,
                            std::ostream& out) {
     std::string name = read_line(in, out, "Name: ");
-    int year = read_int(in, out, "Year: ");
+    int year = read_int_range(in, out, "Year: ", FIELD_YEAR_DB, min_year, max_year);
     std::string genre = read_line(in, out, "Genre: ");
-    int rating = read_int(in, out, "Rating (0..100): ");
+    int rating = read_int_range(in, out, "Rating (0..100): ", FIELD_RATING_DB, min_rate, max_rate);
     bool watched = read_bool01(in, out, "Watched (0/1): ");
 
     std::set<Actor> actors = read_actors(in, out);
 
-    out << "Length in minutes (empty = unknown): ";
-    std::string lenLine;
-    std::getline(in, lenLine);
-
-    std::optional<int> length;
-    if (!lenLine.empty()) {
-        try {
-            size_t pos = 0;
-            int value = std::stoi(lenLine, &pos);
-
-            if (pos != lenLine.size()) {
-                throw std::invalid_argument("malformed length");
-            }
-
-            length = value;
-        } catch (...) {
-            throw Exception{PARSE_ERR_CODE, "Invalid length input"};
-        }
-    }
+    std::optional<int> length = read_optional_int_range(in,
+                                                           out,
+                                                           "Length in minutes (empty = unknown): ",
+                                                           FIELD_LENGTH_DB,
+                                                           min_length,
+                                                           max_length);
 
     int id = library.add_movie(std::move(name),
                                year,
@@ -222,9 +270,9 @@ void Cli::action_add_series(Library& library,
                             std::istream& in,
                             std::ostream& out) {
     std::string name = read_line(in, out, "Name: ");
-    int year = read_int(in, out, "Year: ");
+    int year = read_int_range(in, out, "Year: ", FIELD_YEAR_DB, min_year, max_year);
     std::string genre = read_line(in, out, "Genre: ");
-    int rating = read_int(in, out, "Rating (0..100): ");
+    int rating = read_int_range(in, out, "Rating (0..100): ", FIELD_RATING_DB, min_rate, max_rate);
     bool watched = read_bool01(in, out, "Watched (0/1): ");
 
     std::set<Actor> actors = read_actors(in, out);
@@ -244,7 +292,7 @@ void Cli::action_add_series(Library& library,
 void Cli::action_remove(Library& library,
                         std::istream& in,
                         std::ostream& out) {
-    int id = read_int(in, out, "Remove id: ");
+    int id = read_int_range(in, out, "Remove id: ", FIELD_ID_DB, min_id, max_id);
     bool ok = library.remove_by_id(id);
 
     out << (ok ? "Removed.\n" : "Not found.\n");
@@ -274,7 +322,7 @@ void Cli::action_search(Library& library,
 void Cli::action_mark_watched(Library& library,
                               std::istream& in,
                               std::ostream& out) {
-    int id = read_int(in, out, "Title id: ");
+    int id = read_int_range(in, out, "Title id: ", FIELD_ID_DB, min_id, max_id);
     bool watched = read_bool01(in, out, "Watched (0/1): ");
 
     library.set_watched(id, watched);
@@ -285,9 +333,9 @@ void Cli::action_mark_watched(Library& library,
 void Cli::action_mark_episode(Library& library,
                               std::istream& in,
                               std::ostream& out) {
-    int id = read_int(in, out, "Series id: ");
-    int season = read_int(in, out, "Season: ");
-    int epno = read_int(in, out, "Episode number: ");
+    int id = read_int_range(in, out, "Series id: ", FIELD_ID_DB, min_id, max_id);
+    int season = read_int_range(in, out, "Season: ", EPISODE_SEASON, MIN_SEASON, MAX_SEASON);
+    int epno = read_int_range(in, out, "Episode number: ", EPISODE_NUMBER, MIN_EPISODE_NO, MAX_EPISODE_NO);
     bool watched = read_bool01(in, out, "Watched (0/1): ");
 
     bool ok = library.mark_episode_watched(id, season, epno, watched);
@@ -320,7 +368,7 @@ void Cli::action_save(const Library& library,
 void Cli::action_edit(Library& library,
                       std::istream& in,
                       std::ostream& out) {
-    int id = read_int(in, out, "Title id to edit: ");
+    int id = read_int_range(in, out, "Title id to edit: ", FIELD_ID_DB, min_id, max_id);
 
     auto& db = library.data();
 
@@ -343,7 +391,7 @@ void Cli::action_edit(Library& library,
         }
 
         out << "Current year: " << t->year() << '\n';
-        std::optional<int> newYear = read_optional_int(in, out, "New year: ");
+        std::optional<int> newYear = read_optional_int_range(in, out, "New year: ", FIELD_YEAR_DB, min_year, max_year);
         if (newYear.has_value()) {
             t->set_year(*newYear);
         }
@@ -355,7 +403,7 @@ void Cli::action_edit(Library& library,
         }
 
         out << "Current rating: " << t->rating() << '\n';
-        std::optional<int> newRating = read_optional_int(in, out, "New rating (0..100): ");
+        std::optional<int> newRating = read_optional_int_range(in, out, "New rating (0..100): ", FIELD_RATING_DB, min_rate, max_rate);
         if (newRating.has_value()) {
             t->set_rating(*newRating);
         }
@@ -394,7 +442,7 @@ void Cli::action_filter(const Library& library,
         << "4) Minimum rating\n"
         << "5) Type (movie/series)\n";
 
-    int choice = read_int(in, out, "Filter choice: ");
+    int choice = read_int_range(in, out, "Filter choice: ", "filter choice", 1, 5);
     const auto& db = library.data();
 
     bool found = false;
@@ -429,7 +477,7 @@ void Cli::action_filter(const Library& library,
         }
 
         case 3: {
-            int year = read_int(in, out, "Minimum year: ");
+            int year = read_int_range(in, out, "Minimum year: ", FIELD_YEAR_DB, min_year, max_year);
 
             for (const auto& t : db) {
                 if (t && t->year() >= year) {
@@ -443,7 +491,7 @@ void Cli::action_filter(const Library& library,
         }
 
         case 4: {
-            int rating = read_int(in, out, "Minimum rating: ");
+            int rating = read_int_range(in, out, "Minimum rating: ", FIELD_RATING_DB, min_rate, max_rate);
 
             for (const auto& t : db) {
                 if (t && t->rating() >= rating) {
@@ -499,20 +547,18 @@ int Cli::read_int(std::istream& in,
     while (true) {
         out << prompt;
 
-        int value;
-        if (in >> value) {
-            in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-            return value;
-        }
+        std::string line;
+        std::getline(in, line);
 
-        if (in.eof()) {
+        if (in.eof() && line.empty()) {
             throw Exception{PARSE_ERR_CODE, "Unexpected end of input"};
         }
 
-        in.clear();
-        in.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-        out << "Invalid integer. Try again.\n";
+        try {
+            return parse_int_strict(line, "integer");
+        } catch (const Exception&) {
+            out << "Invalid integer. Try again.\n";
+        }
     }
 }
 
@@ -557,7 +603,7 @@ bool Cli::read_bool01(std::istream& in,
 
 std::set<Actor> Cli::read_actors(std::istream& in,
                                  std::ostream& out) {
-    int count = read_int(in, out, "Actors: enter count (0 = none): ");
+    int count = read_int_range(in, out, "Actors: enter count (0 = none): ", "actor count", 0, 1000);
 
     if (count < 0) {
         throw Exception{PARSE_ERR_CODE, "Actor count cannot be negative"};
@@ -581,6 +627,11 @@ std::set<Actor> Cli::read_actors(std::istream& in,
         Actor actor;
         ss >> actor;
 
+        std::string extra;
+        if (ss >> extra) {
+            throw Exception{PARSE_ERR_CODE, "Too many fields in actor input"};
+        }
+
         actors.insert(std::move(actor));
     }
 
@@ -589,7 +640,7 @@ std::set<Actor> Cli::read_actors(std::istream& in,
 
 std::vector<Episode> Cli::read_episodes(std::istream& in,
                                         std::ostream& out) {
-    int seasonsCount = read_int(in, out, "Seasons count (0 = none): ");
+    int seasonsCount = read_int_range(in, out, "Seasons count (0 = none): ", "seasons count", 0, MAX_SEASON);
 
     if (seasonsCount < 0) {
         throw Exception{PARSE_ERR_CODE, "Season count cannot be negative"};
@@ -600,7 +651,7 @@ std::vector<Episode> Cli::read_episodes(std::istream& in,
     for (int season = 1; season <= seasonsCount; ++season) {
         out << "\n--- Season " << season << " ---\n";
 
-        int episodeCount = read_int(in, out, "Episodes in this season: ");
+        int episodeCount = read_int_range(in, out, "Episodes in this season: ", "episode count", 0, MAX_EPISODE_NO);
 
         if (episodeCount < 0) {
             throw Exception{PARSE_ERR_CODE, "Episode count cannot be negative"};
